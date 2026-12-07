@@ -38,8 +38,11 @@ class SignalTnsmt
 
                 {
                     std::unique_lock<std::mutex> lock(signal_mutex);
-                    RX_done_cv.wait(lock, [] { return signal_received.load(); });
+                    while (!signal_received.load() && !stop_signal_called.load())
+                        RX_done_cv.wait_for(lock, 100ms);
                 }
+                if (stop_signal_called)
+                    break;
                 std::cout << "[TX] Starting transmission..." << std::endl;
 
                 const double tx_rate = usrp->get_tx_rate();
@@ -69,7 +72,7 @@ class SignalTnsmt
                             
                             size_t samples_sent = 0;
                             const size_t total_samps = static_cast<size_t>(tx_rate * cfg::kJamDurSec);
-                            while (samples_sent < total_samps)
+                            while (samples_sent < total_samps && !stop_signal_called)
                             {
                                 size_t samples_remaining = total_samps - samples_sent;
                                 size_t samples_to_read = std::min(jam_buff.size(), samples_remaining);
@@ -179,7 +182,7 @@ class SignalTnsmt
                     md.end_of_burst   = false;
                     md.has_time_spec  = false;
 
-                    while (samples_sent < total_samps)
+                    while (samples_sent < total_samps && !stop_signal_called)
                     {
                         size_t rem_samps = total_samps - samples_sent;
                         size_t num_samps = std::min(rem_samps, signal.size()); 

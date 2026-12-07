@@ -220,7 +220,8 @@ class SignalRecv
 
                 {
                     std::unique_lock<std::mutex> lock(signal_mutex);
-                    TX_done_cv.wait(lock, [] { return !signal_received.load(); });
+                    while (signal_received.load() && !stop_signal_called.load())
+                        TX_done_cv.wait_for(lock, 100ms);
                 }
                 
                 std::cout << "[RX] Restarting RX..." << std::endl;  
